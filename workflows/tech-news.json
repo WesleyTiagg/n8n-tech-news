@@ -1,0 +1,121 @@
+{
+  "name": "Tech News — Boletim Automatizado",
+  "active": false,
+  "nodes": [
+    {
+      "id": "cc520951-370b-410d-bb68-ae26341cb010",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "cc520951-370b-410d-bb68-ae26341cb011",
+      "name": "RSS Read",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "url": "https://g1.globo.com/rss/g1/tecnologia/",
+        "options": {}
+      },
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "cc520951-370b-410d-bb68-ae26341cb012",
+      "name": "Code",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Corpo do nó Code. O n8n fornece $input, $now e $getWorkflowStaticData.\nconst state = $getWorkflowStaticData('global');\nconst seen = new Set(state.sent || []);\nconst news = [];\nconst clean = value => typeof value === 'string' ? value.trim() : '';\nconst escape = value => value.replace(/&/g, '&amp;').replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/'/g, '&#39;');\n\n// Aceita domínios públicos HTTP(S) sem credenciais. Mantém a consulta original.\nconst pattern = /^(https?):\\/\\/((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63})([/?#][^\\s<>\"\\\\\\x00-\\x1f]*)?$/i;\nfor (const {json} of $input.all()) {\n  const title = clean(json.title).replace(/\\s+/g, ' ');\n  const link = clean(json.link);\n  const match = link.match(pattern);\n  if (!title || !match) continue;\n  const key = match[1].toLowerCase() + '://' + match[2].toLowerCase()\n    + (match[3] || '').split('#')[0].replace(/\\/$/, '');\n  const date = [json.isoDate, json.pubDate, json.published, json.date]\n    .map(value => Date.parse(clean(value))).find(Number.isFinite);\n  news.push({key, date: date ?? -Infinity, json, title, link});\n}\n\n// A primeira ocorrência após ordenar é a mais recente. Datas inválidas ficam no fim.\nnews.sort((a, b) => b.date - a.date);\nconst articles = [];\nfor (const item of news) {\n  if (seen.has(item.key)) continue;\n  seen.add(item.key);\n  const {title, link, pubDate, isoDate, published, date} = item.json;\n  articles.push({\n    original: {title, link, pubDate, isoDate, published, date},\n    title: escape(item.title), link: escape(item.link),\n    publishedAt: Number.isFinite(item.date) ? new Date(item.date).toISOString() : null\n  });\n  if (articles.length === 3) break;\n}\nif (!articles.length) return [];\n// O n8n persiste a alteração após sucesso da execução automática.\nstate.sent = [...seen];\nreturn [{json: {source: 'g1 Tecnologia', processed: $now.toFormat('dd/MM/yyyy'), articles}}];"
+      },
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "cc520951-370b-410d-bb68-ae26341cb013",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "operation": "send",
+        "fromEmail": "remetente@example.invalid",
+        "toEmail": "destinatario@example.invalid",
+        "subject": "=Tech News — {{ $json.processed }}",
+        "emailFormat": "html",
+        "html": "=<!doctype html>\n<html lang=\"pt-BR\">\n<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Tech News</title></head>\n<body style=\"margin:0;background:#eef2f6;font-family:Arial,sans-serif\">\n<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\"><tr><td align=\"center\" style=\"padding:24px 10px\">\n<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width:600px;background:white;text-align:left;color:#152640\">\n<tr><td style=\"padding:28px;background:#10243d;border-top:5px solid #27cdb8;color:white\">\n<div style=\"color:#7debdc;font-size:13px;letter-spacing:2px\">BOLETIM DIÁRIO</div>\n<h1 style=\"margin:10px 0;font-size:32px\">Tech News</h1>\n{{ $json.processed }} &nbsp;·&nbsp; {{ $json.source }}\n</td></tr>\n{{ $json.articles.map((a,i) => '<tr><td style=\"padding:24px;border-bottom:1px solid #dfe6ee\"><div style=\"color:#08766b;font-size:13px;margin-bottom:8px\">0' + (i+1) + '</div><a style=\"font:bold 20px/28px Arial,sans-serif;color:#173e69;overflow-wrap:anywhere\" href=\"' + a.link + '\">' + a.title + '</a></td></tr>').join('') }}\n<tr><td style=\"padding:20px 24px;color:#52657a;font-size:14px\">Clique no título para ler a matéria na fonte original.</td></tr>\n</table></td></tr></table>\n</body></html>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "onError": "stopWorkflow"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "RSS Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "America/Fortaleza",
+    "executionOrder": "v1"
+  }
+}

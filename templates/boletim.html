@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tech News</title></head>
+<body style="margin:0;background:#eef2f6;font-family:Arial,sans-serif">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 10px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:white;text-align:left;color:#152640">
+<tr><td style="padding:28px;background:#10243d;border-top:5px solid #27cdb8;color:white">
+<div style="color:#7debdc;font-size:13px;letter-spacing:2px">BOLETIM DIÁRIO</div>
+<h1 style="margin:10px 0;font-size:32px">Tech News</h1>
+{{ $json.processed }} &nbsp;·&nbsp; {{ $json.source }}
+</td></tr>
+{{ $json.articles.map((a,i) => '<tr><td style="padding:24px;border-bottom:1px solid #dfe6ee"><div style="color:#08766b;font-size:13px;margin-bottom:8px">0' + (i+1) + '</div><a style="font:bold 20px/28px Arial,sans-serif;color:#173e69;overflow-wrap:anywhere" href="' + a.link + '">' + a.title + '</a></td></tr>').join('') }}
+<tr><td style="padding:20px 24px;color:#52657a;font-size:14px">Clique no título para ler a matéria na fonte original.</td></tr>
+</table></td></tr></table>
+</body></html>
