@@ -19,3 +19,4 @@ docs/evidencias/*
 !docs/evidencias/.gitkeep
 workflows/*
 !workflows/tech-news.json
+!workflows/at06-contato.json

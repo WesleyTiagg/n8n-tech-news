@@ -1,0 +1,173 @@
+{
+  "name": "AT06 — Webhook Contato",
+  "nodes": [
+    {
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "contato-site",
+        "responseMode": "onReceived",
+        "options": {
+          "responseCode": {
+            "values": {
+              "responseCode": 200
+            }
+          }
+        }
+      },
+      "id": "78e4f173-237e-4e85-9a6b-990fa302a370",
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Validar contato",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const body = $input.first().json.body;\nif (!body || typeof body !== 'object' || Array.isArray(body)) return [];\n\nconst fields = ['nome', 'email', 'assunto', 'mensagem'];\nif (fields.some(key => typeof body[key] !== 'string' || !body[key].trim())) return [];\n\nconst nome = body.nome.trim().replace(/\\s+/g, ' ');\nconst assunto = body.assunto.trim().replace(/\\s+/g, ' ');\nconst email = body.email.trim().toLowerCase();\nconst mensagem = body.mensagem.trim().replace(/\\r\\n?/g, '\\n');\nif (!/^[^\\s@<>]+@[^\\s@<>.]+(?:\\.[^\\s@<>.]+)+$/.test(email)) return [];\nif ([nome, email, assunto, mensagem].some(value => value.includes('\\0'))) return [];\n\nreturn [{ json: { nome, email, assunto, mensagem } }];"
+      },
+      "id": "78e4f173-237e-4e85-9a6b-990fa302a371",
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "name": "Prioritário?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e4ce9383-f36f-42d7-b125-26e9bab94a20",
+              "leftValue": "={{ $json.assunto }}",
+              "rightValue": "Comercial",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "e4ce9383-f36f-42d7-b125-26e9bab94a21",
+              "leftValue": "={{ $json.assunto }}",
+              "rightValue": "Urgente",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "78e4f173-237e-4e85-9a6b-990fa302a372",
+      "position": [
+        520,
+        0
+      ]
+    },
+    {
+      "name": "Enviar alerta",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "parameters": {
+        "fromEmail": "remetente@example.invalid",
+        "toEmail": "destinatario@example.invalid",
+        "subject": "=[Contato prioritário] {{ $json.assunto }}",
+        "emailFormat": "text",
+        "text": "=Nome: {{ $json.nome }}\nE-mail: {{ $json.email }}\nAssunto: {{ $json.assunto }}\n\n{{ $json.mensagem }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "78e4f173-237e-4e85-9a6b-990fa302a373",
+      "position": [
+        780,
+        -120
+      ]
+    },
+    {
+      "name": "Fila padrão",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "fila_atendimento"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "78e4f173-237e-4e85-9a6b-990fa302a374",
+      "position": [
+        780,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validar contato",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar contato": {
+      "main": [
+        [
+          {
+            "node": "Prioritário?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prioritário?": {
+      "main": [
+        [
+          {
+            "node": "Enviar alerta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fila padrão",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
